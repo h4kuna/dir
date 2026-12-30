@@ -14,10 +14,9 @@ final class TempDir extends Dir
 	 */
 	public function __construct(
 		string $baseAbsolutePath = '',
-		?Filesystem $filesystem = null,
+		Filesystem $filesystem = new Local(),
 	)
 	{
-		$filesystem ??= new Local();
 		parent::__construct(self::makeHomeDir($baseAbsolutePath, $filesystem), $filesystem);
 	}
 

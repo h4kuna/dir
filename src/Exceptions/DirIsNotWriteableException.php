@@ -4,7 +4,7 @@ namespace h4kuna\Dir\Exceptions;
 
 use function sprintf;
 
-class DirIsNotWriteableException extends IOException
+final class DirIsNotWriteableException extends IOException
 {
 
 	public static function forPath(string $path): self

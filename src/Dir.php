@@ -7,6 +7,7 @@ use h4kuna\Dir\Exceptions\DirIsNotWriteableException;
 use h4kuna\Dir\Exceptions\IOException;
 use h4kuna\Dir\Storage\Filesystem;
 use h4kuna\Dir\Storage\Local;
+use Override;
 use SplFileInfo;
 use Stringable;
 use Throwable;
@@ -22,25 +23,24 @@ use function sys_get_temp_dir;
 class Dir implements Stringable
 {
 
-	private string $baseAbsolutePath;
-
-	private Filesystem $filesystem;
+	private readonly string $baseAbsolutePath;
 
 
 	public function __construct(
 		string $baseAbsolutePath,
-		?Filesystem $filesystem = null,
+		private readonly Filesystem $filesystem = new Local(),
 	)
 	{
 		$this->baseAbsolutePath = self::removeLastSlash($baseAbsolutePath);
-		$this->filesystem = $filesystem ?? new Local();
 	}
 
 	public function getDir(bool $addSlash = false): string
 	{
-		return $addSlash
-			? self::slash($this->baseAbsolutePath, '')
-			: $this->baseAbsolutePath;
+		if ($addSlash) {
+			return self::slash($this->baseAbsolutePath, '');
+		}
+
+		return $this->baseAbsolutePath;
 	}
 
 	/**
@@ -124,6 +124,7 @@ class Dir implements Stringable
 		return $this;
 	}
 
+	#[Override]
 	public function __toString(): string
 	{
 		return $this->getDir();

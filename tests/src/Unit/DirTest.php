@@ -10,6 +10,7 @@ use h4kuna\Dir\Exceptions\IOException;
 use h4kuna\Dir\Storage\DevNull;
 use h4kuna\Dir\Storage\Local;
 use Nette\Utils\FileSystem;
+use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use function fileperms;
@@ -20,6 +21,7 @@ final class DirTest extends TestCase
 
 	private const string TEMP_DIR = __DIR__ . '/../../../var/temp';
 
+	#[Override]
 	protected function setUp(): void
 	{
 		FileSystem::delete(self::TEMP_DIR);
