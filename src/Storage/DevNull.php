@@ -2,6 +2,8 @@
 
 namespace h4kuna\Dir\Storage;
 
+use Nette\Utils\FileSystem as NetteFileSystem;
+
 final class DevNull implements Filesystem
 {
 
@@ -21,7 +23,7 @@ final class DevNull implements Filesystem
 
 	public function isAbsolute(string $path): bool
 	{
-		return true;
+		return NetteFileSystem::isAbsolute($path);
 	}
 
 }
