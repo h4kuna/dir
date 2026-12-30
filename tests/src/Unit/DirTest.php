@@ -7,6 +7,7 @@ require __DIR__ . '/../../bootstrap.php';
 use h4kuna\Dir\Dir;
 use h4kuna\Dir\Exceptions\DirIsNotReadableException;
 use h4kuna\Dir\Exceptions\DirIsNotWriteableException;
+use h4kuna\Dir\Exceptions\IOException;
 use h4kuna\Dir\Storage\DevNull;
 use h4kuna\Dir\TempDir;
 use SplFileInfo;
@@ -98,6 +99,15 @@ final class DirTest extends TestCase
 		Assert::same($dir, $clone);
 	}
 
+	public function testCreateFailed(): void
+	{
+		$file = (new TempDir(self::TEMP_DIR))->create()->filename('file');
+		touch($file);
+
+		$dir = new Dir("$file/foo");
+		Assert::exception(static fn () => $dir->create(), IOException::class, "Directory \"$file/foo\" can not be created.");
+	}
+
 	public function testSysTempDir(): void
 	{
 		$tempDir = new TempDir();
@@ -120,7 +130,7 @@ final class DirTest extends TestCase
 	public function testCheckWritealbe(): void
 	{
 		$dir = new Dir('/etc/foo');
-		Assert::exception(static fn () => $dir->checkWriteable(), DirIsNotWriteableException::class, '/etc/foo');
+		Assert::exception(static fn () => $dir->checkWriteable(), DirIsNotWriteableException::class, 'Directory "/etc/foo" is not writeable.');
 
 		$dir = new Dir(self::TEMP_DIR);
 		Assert::same($dir, $dir->checkWriteable());
@@ -129,7 +139,7 @@ final class DirTest extends TestCase
 	public function testCheckReadable(): void
 	{
 		$dir = new Dir('/etc/foo');
-		Assert::exception(static fn () => $dir->checkReadable(), DirIsNotReadableException::class, '/etc/foo');
+		Assert::exception(static fn () => $dir->checkReadable(), DirIsNotReadableException::class, 'Directory "/etc/foo" is not readable.');
 
 		$dir = new Dir(self::TEMP_DIR);
 		Assert::same($dir, $dir->checkReadable());

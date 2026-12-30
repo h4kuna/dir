@@ -14,6 +14,7 @@ use function basename;
 use function dirname;
 use function ltrim;
 use function rtrim;
+use function sprintf;
 use function sys_get_temp_dir;
 
 /**
@@ -106,7 +107,7 @@ class Dir implements Stringable
 	public function checkWriteable(): static
 	{
 		if ($this->filesystem->isWriteable($this->baseAbsolutePath) === false) {
-			throw new DirIsNotWriteableException($this->baseAbsolutePath);
+			throw new DirIsNotWriteableException(sprintf('Directory "%s" is not writeable.', $this->baseAbsolutePath));
 		}
 
 		return $this;
@@ -118,7 +119,7 @@ class Dir implements Stringable
 	public function checkReadable(): static
 	{
 		if ($this->filesystem->isReadable($this->baseAbsolutePath) === false) {
-			throw new DirIsNotReadableException($this->baseAbsolutePath);
+			throw new DirIsNotReadableException(sprintf('Directory "%s" is not readable.', $this->baseAbsolutePath));
 		}
 
 		return $this;
@@ -177,7 +178,7 @@ class Dir implements Stringable
 		try {
 			$filesystem->createDir($path);
 		} catch (Throwable $e) {
-			throw new IOException($path, 0, $e);
+			throw new IOException(sprintf('Directory "%s" can not be created.', $path), 0, $e);
 		}
 
 		return $path;
