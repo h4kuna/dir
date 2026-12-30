@@ -15,7 +15,7 @@ Every directory of your project is represented by its own class. The class knows
 composer require h4kuna/dir
 ```
 
-Requires PHP 8.3.
+Requires PHP 8.3. The changelog is in a [separate file](./changelog.md).
 
 ## How to use
 
