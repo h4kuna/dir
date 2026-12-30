@@ -2,6 +2,7 @@
 
 namespace h4kuna\Dir\Storage;
 
+use Nette\IOException;
 use Nette\Utils\FileSystem as NetteFileSystem;
 use function is_readable;
 use function is_writeable;
@@ -13,6 +14,9 @@ final class Local implements Filesystem
 	{
 	}
 
+	/**
+	 * @throws IOException
+	 */
 	public function createDir(string $path): void
 	{
 		NetteFileSystem::createDir($path, $this->mode);
