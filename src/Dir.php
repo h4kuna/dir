@@ -12,24 +12,27 @@ use Stringable;
 use Throwable;
 use function basename;
 use function dirname;
+use function ltrim;
+use function rtrim;
 use function sys_get_temp_dir;
 
 /**
- * You don't fill last slash in path
- *
  * @phpstan-consistent-constructor
  */
 class Dir implements Stringable
 {
 
+	private string $baseAbsolutePath;
+
 	private Filesystem $filesystem;
 
 
 	public function __construct(
-		private string $baseAbsolutePath,
+		string $baseAbsolutePath,
 		?Filesystem $filesystem = null,
 	)
 	{
+		$this->baseAbsolutePath = self::removeLastSlash($baseAbsolutePath);
 		$this->filesystem = $filesystem ?? new Local();
 	}
 
@@ -42,8 +45,6 @@ class Dir implements Stringable
 
 	/**
 	 * Make absolute path with filename
-	 *
-	 * @param string $name doesn't start with slash
 	 *
 	 * @throws IOException
 	 */
@@ -152,7 +153,17 @@ class Dir implements Stringable
 		string $dir2,
 	): string
 	{
-		return "$dir1/$dir2";
+		return rtrim($dir1, '/') . '/' . ltrim($dir2, '/');
+	}
+
+	private static function removeLastSlash(string $path): string
+	{
+		$trimmed = rtrim($path, '/');
+		if ($trimmed === '' && $path !== '') {
+			return '/'; // root of filesystem
+		}
+
+		return $trimmed;
 	}
 
 	/**

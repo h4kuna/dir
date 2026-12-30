@@ -102,24 +102,8 @@ $dir = new StorageDir('/any/path', new DevNull());
 $dir->dir('foo')->filename('bar', 'json'); // /any/path/foo/bar.json, nothing is created
 ```
 
-## Incorrect use
+## Slashes
 
-In the constructor use only an absolute path without a trailing slash, like in the example.
+Slashes at the end of the path in the constructor and at the beginning or at the end of the path in the methods `dir()` and `filename()` are not important, `$storageDir->dir('/foo/')` is the same as `$storageDir->dir('foo')`.
 
-This is incorrect
-
-- `new StorageDir('/document/root/data/')`
-- `new StorageDir('document/root/data/')`
-- `new StorageDir('document/root/data')`
-
-Correct is only `new StorageDir('/document/root/data')`.
-
-In the methods `dir()` and `filename()` don't use slashes at the beginning and at the end of the path.
-
-This is incorrect
-
-- `$storageDir->dir('/foo/')`
-- `$storageDir->dir('/foo')`
-- `$storageDir->dir('foo/')`
-
-Correct is only `$storageDir->dir('foo')` or a subdirectory `$storageDir->dir('foo/bar')`.
+In the constructor of your class use only an absolute path, a relative path like `new StorageDir('document/root/data')` depends on the current working directory.

@@ -7,6 +7,7 @@ require __DIR__ . '/../../bootstrap.php';
 use h4kuna\Dir\Dir;
 use h4kuna\Dir\Exceptions\DirIsNotReadableException;
 use h4kuna\Dir\Exceptions\DirIsNotWriteableException;
+use h4kuna\Dir\Storage\DevNull;
 use h4kuna\Dir\TempDir;
 use SplFileInfo;
 use Tester\Assert;
@@ -54,12 +55,38 @@ final class DirTest extends TestCase
 		Assert::same("$tempDir/foo/bar/baz.txt", $file);
 	}
 
-	public function testBadBehavior(): void
+	/**
+	 * @dataProvider provideSlashes
+	 */
+	public function testSlashes(
+		string $expected,
+		string $path,
+	): void
 	{
-		$dir = new Dir(self::TEMP_DIR . '/foo/foo');
-		$clone = $dir->dir(''); // @phpstan-ignore-line
-		Assert::same(self::TEMP_DIR . '/foo/foo/', $clone->getDir());
-		Assert::notSame($dir, $clone);
+		Assert::same($expected, $path);
+	}
+
+	/**
+	 * @return array<string, array{string, string}>
+	 */
+	protected function provideSlashes(): array
+	{
+		$dir = new Dir('/any/path/', new DevNull());
+		$root = new Dir('/', new DevNull());
+
+		return [
+			'constructor' => ['/any/path', $dir->getDir()],
+			'getDir with slash' => ['/any/path/', $dir->getDir(true)],
+			'filename' => ['/any/path/a.txt', $dir->filename('a.txt')],
+			'filename starts with slash' => ['/any/path/a.txt', $dir->filename('/a.txt')],
+			'filename in subdirectory' => ['/any/path/foo/a.txt', $dir->filename('/foo/a', 'txt')],
+			'dir' => ['/any/path/foo/bar', $dir->dir('/foo/bar/')->getDir()],
+			'empty dir' => ['/any/path', $dir->dir('')->getDir()], // @phpstan-ignore argument.type (bad behavior)
+			'root' => ['/', $root->getDir()],
+			'root with slash' => ['/', $root->getDir(true)],
+			'root filename' => ['/a.txt', $root->filename('a.txt')],
+			'root dir' => ['/foo', $root->dir('foo')->getDir()],
+		];
 	}
 
 	public function testCreate(): void
@@ -75,8 +102,9 @@ final class DirTest extends TestCase
 	{
 		$tempDir = new TempDir();
 		$sysTempDir = sys_get_temp_dir() . '/h4kuna';
+		Assert::same($sysTempDir, $tempDir->getDir());
 
-		$tempDir->filename('foo/bar/baz', 'txt');
+		Assert::same("$sysTempDir/foo/bar/baz.txt", $tempDir->filename('foo/bar/baz', 'txt'));
 		Assert::true(is_dir("$sysTempDir/foo/bar"));
 	}
 
