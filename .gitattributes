@@ -6,4 +6,6 @@ tests/ export-ignore
 phpstan.neon export-ignore
 phpstan-baseline.neon export-ignore
 phpcs.xml export-ignore
+phpunit.xml export-ignore
+changelog.md export-ignore
 var/ export-ignore

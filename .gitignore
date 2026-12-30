@@ -1,7 +1,6 @@
 /vendor/
+/coverage/
+/coverage.xml
+/var/
 composer.lock
 *~
-/tests/**/output/
-/tests/temp/
-coverage.html
-/var/

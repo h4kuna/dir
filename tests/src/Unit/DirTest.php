@@ -2,158 +2,131 @@
 
 namespace h4kuna\Dir\Tests\Unit;
 
-require __DIR__ . '/../../bootstrap.php';
-
+use Closure;
 use h4kuna\Dir\Dir;
 use h4kuna\Dir\Exceptions\DirIsNotReadableException;
 use h4kuna\Dir\Exceptions\DirIsNotWriteableException;
 use h4kuna\Dir\Exceptions\IOException;
 use h4kuna\Dir\Storage\DevNull;
-use h4kuna\Dir\TempDir;
-use SplFileInfo;
-use Tester\Assert;
-use Tester\TestCase;
-use function exec;
-use function is_dir;
-use function is_file;
-use function sys_get_temp_dir;
+use h4kuna\Dir\Storage\Local;
+use Nette\Utils\FileSystem;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use function fileperms;
 use function touch;
 
 final class DirTest extends TestCase
 {
 
-	private const TEMP_DIR = __DIR__ . '/../../temp';
-
+	private const string TEMP_DIR = __DIR__ . '/../../../var/temp';
 
 	protected function setUp(): void
 	{
-		$tempDir = self::TEMP_DIR;
-		exec("rm -rf '$tempDir/'*");
+		FileSystem::delete(self::TEMP_DIR);
 	}
 
-	public function testBasic(): void
+	public function testDir(): void
 	{
-		$tempDir = new TempDir(self::TEMP_DIR);
-		$barDir = $tempDir->dir('foo/bar');
-		Assert::true(is_dir("$tempDir/foo/bar"));
+		$dir = (new Dir(self::TEMP_DIR))->dir('foo/bar');
 
-		$file = $barDir->filename('baz', 'txt');
-		touch($file);
-		Assert::true(is_file($file));
-
-		Assert::same("$tempDir/foo/bar", (string) $barDir);
+		self::assertSame(self::TEMP_DIR . '/foo/bar', (string) $dir);
+		self::assertDirectoryExists(self::TEMP_DIR . '/foo/bar');
 	}
 
-	public function testFilenameOnly(): void
+	public function testFilename(): void
 	{
-		$tempDir = new TempDir(self::TEMP_DIR);
+		$file = (new Dir(self::TEMP_DIR))->filename('foo/bar/baz', 'txt');
 
-		$file = $tempDir->filename('foo/bar/baz', 'txt');
-		Assert::true(is_dir("$tempDir/foo/bar"));
-		touch($file);
-		Assert::true(is_file($file));
+		self::assertSame(self::TEMP_DIR . '/foo/bar/baz.txt', $file);
+		self::assertDirectoryExists(self::TEMP_DIR . '/foo/bar');
+		self::assertFileDoesNotExist($file);
+	}
 
-		Assert::same("$tempDir/foo/bar/baz.txt", $file);
+	public function testFileInfo(): void
+	{
+		$fileInfo = (new Dir(self::TEMP_DIR))->fileInfo('file', 'txt');
+
+		self::assertSame(self::TEMP_DIR . '/file.txt', $fileInfo->getPathname());
 	}
 
 	/**
-	 * @dataProvider provideSlashes
+	 * @param Closure(Dir): string $path
 	 */
+	#[DataProvider('provideSlashes')]
 	public function testSlashes(
 		string $expected,
-		string $path,
+		string $baseAbsolutePath,
+		Closure $path,
 	): void
 	{
-		Assert::same($expected, $path);
+		self::assertSame($expected, $path(new Dir($baseAbsolutePath, new DevNull())));
 	}
 
 	/**
-	 * @return array<string, array{string, string}>
+	 * @return array<string, array{string, string, Closure(Dir): string}>
 	 */
-	protected function provideSlashes(): array
+	public static function provideSlashes(): array
 	{
-		$dir = new Dir('/any/path/', new DevNull());
-		$root = new Dir('/', new DevNull());
-
 		return [
-			'constructor' => ['/any/path', $dir->getDir()],
-			'getDir with slash' => ['/any/path/', $dir->getDir(true)],
-			'filename' => ['/any/path/a.txt', $dir->filename('a.txt')],
-			'filename starts with slash' => ['/any/path/a.txt', $dir->filename('/a.txt')],
-			'filename in subdirectory' => ['/any/path/foo/a.txt', $dir->filename('/foo/a', 'txt')],
-			'dir' => ['/any/path/foo/bar', $dir->dir('/foo/bar/')->getDir()],
-			'empty dir' => ['/any/path', $dir->dir('')->getDir()], // @phpstan-ignore argument.type (bad behavior)
-			'root' => ['/', $root->getDir()],
-			'root with slash' => ['/', $root->getDir(true)],
-			'root filename' => ['/a.txt', $root->filename('a.txt')],
-			'root dir' => ['/foo', $root->dir('foo')->getDir()],
+			'constructor' => ['/any/path', '/any/path/', static fn (Dir $dir): string => $dir->getDir()],
+			'getDir with slash' => ['/any/path/', '/any/path/', static fn (Dir $dir): string => $dir->getDir(true)],
+			'filename' => ['/any/path/a.txt', '/any/path/', static fn (Dir $dir): string => $dir->filename('a.txt')],
+			'filename starts with slash' => ['/any/path/a.txt', '/any/path/', static fn (Dir $dir): string => $dir->filename('/a.txt')],
+			'filename in subdirectory' => ['/any/path/foo/a.txt', '/any/path/', static fn (Dir $dir): string => $dir->filename('/foo/a', 'txt')],
+			'dir' => ['/any/path/foo/bar', '/any/path/', static fn (Dir $dir): string => $dir->dir('/foo/bar/')->getDir()],
+			'empty dir' => ['/any/path', '/any/path/', static fn (Dir $dir): string => $dir->dir('')->getDir()], // @phpstan-ignore argument.type (bad behavior)
+			'root' => ['/', '/', static fn (Dir $dir): string => $dir->getDir()],
+			'root with slash' => ['/', '/', static fn (Dir $dir): string => $dir->getDir(true)],
+			'root filename' => ['/a.txt', '/', static fn (Dir $dir): string => $dir->filename('a.txt')],
+			'root dir' => ['/foo', '/', static fn (Dir $dir): string => $dir->dir('foo')->getDir()],
 		];
 	}
 
 	public function testCreate(): void
 	{
-		$dir = new Dir(self::TEMP_DIR . '/foo/foo');
-		$clone = $dir->create();
-		Assert::same(self::TEMP_DIR . '/foo/foo', $clone->getDir());
-		Assert::same(self::TEMP_DIR . '/foo/foo/', $clone->getDir(true));
-		Assert::same($dir, $clone);
+		$dir = new Dir(self::TEMP_DIR . '/foo');
+
+		self::assertSame($dir, $dir->create());
+		self::assertDirectoryExists(self::TEMP_DIR . '/foo');
+	}
+
+	public function testCreateMode(): void
+	{
+		(new Dir(self::TEMP_DIR, new Local(0700)))->create();
+
+		self::assertSame(0700, fileperms(self::TEMP_DIR) & 0777);
 	}
 
 	public function testCreateFailed(): void
 	{
-		$file = (new TempDir(self::TEMP_DIR))->create()->filename('file');
+		$file = (new Dir(self::TEMP_DIR))->create()->filename('file');
 		touch($file);
 
-		$dir = new Dir("$file/foo");
-		Assert::exception(static fn () => $dir->create(), IOException::class, "Directory \"$file/foo\" can not be created.");
+		$this->expectException(IOException::class);
+		$this->expectExceptionMessage("Directory \"$file/foo\" can not be created.");
+		(new Dir("$file/foo"))->create();
 	}
 
-	public function testSysTempDir(): void
+	public function testCheck(): void
 	{
-		$tempDir = new TempDir();
-		$sysTempDir = sys_get_temp_dir() . '/h4kuna';
-		Assert::same($sysTempDir, $tempDir->getDir());
+		$dir = (new Dir(self::TEMP_DIR))->create();
 
-		Assert::same("$sysTempDir/foo/bar/baz.txt", $tempDir->filename('foo/bar/baz', 'txt'));
-		Assert::true(is_dir("$sysTempDir/foo/bar"));
+		self::assertSame($dir, $dir->checkWriteable());
+		self::assertSame($dir, $dir->checkReadable());
 	}
 
-	public function testSysTempDirSub(): void
+	public function testCheckWriteableFailed(): void
 	{
-		$tempDir = new TempDir('bar');
-		$sysTempDir = sys_get_temp_dir() . '/h4kuna';
-
-		$tempDir->filename('foo/bar/baz', 'txt');
-		Assert::true(is_dir("$sysTempDir/bar/foo/bar"));
+		$this->expectException(DirIsNotWriteableException::class);
+		$this->expectExceptionMessage('Directory "/etc/foo" is not writeable.');
+		(new Dir('/etc/foo'))->checkWriteable();
 	}
 
-	public function testCheckWritealbe(): void
+	public function testCheckReadableFailed(): void
 	{
-		$dir = new Dir('/etc/foo');
-		Assert::exception(static fn () => $dir->checkWriteable(), DirIsNotWriteableException::class, 'Directory "/etc/foo" is not writeable.');
-
-		$dir = new Dir(self::TEMP_DIR);
-		Assert::same($dir, $dir->checkWriteable());
-	}
-
-	public function testCheckReadable(): void
-	{
-		$dir = new Dir('/etc/foo');
-		Assert::exception(static fn () => $dir->checkReadable(), DirIsNotReadableException::class, 'Directory "/etc/foo" is not readable.');
-
-		$dir = new Dir(self::TEMP_DIR);
-		Assert::same($dir, $dir->checkReadable());
-	}
-
-	public function testFileInfo(): void
-	{
-		$dir = new Dir(self::TEMP_DIR);
-		$fileInfo = $dir->fileInfo('file');
-
-		Assert::type(SplFileInfo::class, $fileInfo);
-		Assert::same(self::TEMP_DIR . '/file', $fileInfo->getPathname());
+		$this->expectException(DirIsNotReadableException::class);
+		$this->expectExceptionMessage('Directory "/etc/foo" is not readable.');
+		(new Dir('/etc/foo'))->checkReadable();
 	}
 
 }
-
-(new DirTest())->run();
